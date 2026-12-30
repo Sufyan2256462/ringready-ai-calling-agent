@@ -27,17 +27,17 @@
   <div class="hero-copy reveal">
     <p class="eyebrow">AI CALLING AGENT · BROWSER DEMO</p>
     <h1>Your business answers every call. <span>Even at 2 a.m.</span></h1>
-    <p class="lead">RingReady is an AI voice agent demo for restaurants, clinics and salons. Start the simulated call, talk or tap your replies, and watch it book the appointment, write the transcript and capture the lead — live, in your browser.</p>
+    <p class="lead">RingReady is an AI voice agent demo for restaurants, clinics and salons. Start the simulated call and just talk — Mia listens in real time, books from what you actually say, writes the transcript and captures the lead, live in your browser.</p>
     <div class="hero-cta">
       <a class="btn" href="#demo">▶ Start demo call</a>
       <a class="btn btn-ghost" href="#features">See features</a>
     </div>
     <ul class="hero-points">
-      <li>Speaks back with real browser voice</li>
-      <li>Books name, service &amp; time</li>
-      <li>Transcript + summary + lead card</li>
+      <li>Natural female voice — pick your favourite below</li>
+      <li>Auto-listens after she speaks, like a real call</li>
+      <li>Books from your words + booking email step</li>
     </ul>
-    <p class="demo-note">Demo only — no real phone call is made and nothing is sent anywhere. A production version connects to your real phone number, calendar and CRM.</p>
+    <p class="demo-note">Demo only — no real phone call is made. The voice is your browser's best built-in female voice (not a recorded human); a production version uses a human-like voice-AI service plus your real phone number, calendar and CRM. Booking email sends automatically only once an email service is connected (see README) — until then the demo prepares a prefilled draft and says so.</p>
   </div>
 
   <div class="console reveal" id="demo">
@@ -59,7 +59,8 @@
       <canvas id="wave" width="560" height="120" aria-hidden="true"></canvas>
       <div class="orb" id="orb"><span id="orbIcon">📞</span></div>
     </div>
-    <p class="agent-line" id="agentLine">Press “Start call” and the agent will greet you.</p>
+    <p class="agent-line" id="agentLine">Press “Start call” and Mia will greet you — then just talk.</p>
+    <p class="hearing-line" id="hearingLine" aria-live="polite"></p>
 
     <div class="quick-replies" id="quickReplies"></div>
 
@@ -73,7 +74,11 @@
       <button class="btn" id="startBtn">▶ Start call</button>
       <button class="btn btn-danger" id="endBtn" disabled>End call</button>
       <label class="voice-toggle"><input type="checkbox" id="voiceToggle" checked> Agent voice</label>
+      <label class="voice-toggle"><input type="checkbox" id="autoListenToggle" checked> Auto-listen (mic)</label>
     </div>
+    <label class="voice-picker-label" for="voicePicker">Mia's voice (best natural female voice auto-selected ★)</label>
+    <select id="voicePicker" class="voice-picker" aria-label="Choose agent voice"></select>
+    <p class="email-status" id="emailStatus" aria-live="polite"></p>
   </div>
 </section>
 
@@ -89,6 +94,7 @@
       <div><dt>Service</dt><dd data-lead="service">—</dd></div>
       <div><dt>Preferred time</dt><dd data-lead="time">—</dd></div>
       <div><dt>Intent</dt><dd data-lead="intent">—</dd></div>
+      <div><dt>Email</dt><dd data-lead="email">—</dd></div>
       <div><dt>Status</dt><dd data-lead="status">Waiting for call</dd></div>
     </dl>
   </article>
@@ -126,8 +132,10 @@
   <p class="eyebrow reveal">FAQ</p>
   <h2 class="reveal">Honest answers</h2>
   <details class="reveal"><summary>Is this demo a real phone call?</summary><p>No. This page simulates the call in your browser using built-in speech voices. Nothing is dialled and no data leaves your device. A production build connects telephony, a calendar and your CRM.</p></details>
-  <details class="reveal"><summary>Can I talk instead of typing?</summary><p>Yes — where your browser supports speech recognition (Chrome works best), tap the microphone and speak. Typing and the quick-reply buttons always work.</p></details>
-  <details class="reveal"><summary>What would the real version need?</summary><p>A telephony provider, a voice-AI model, your calendar/CRM and your business knowledge base. This demo shows the exact customer experience those pieces power.</p></details>
+  <details class="reveal"><summary>Can I talk instead of typing?</summary><p>Yes — after Mia speaks, the mic auto-listens (Chrome works best; allow microphone access). You can interrupt her by talking or typing, just like a real call. Typing and quick replies always work too.</p></details>
+  <details class="reveal"><summary>Is Mia's voice a real human?</summary><p>No — honestly, it's the most natural female voice built into your browser, auto-selected, with expressive pauses and tone. A truly human-like voice with real laughter and emotion needs a voice-AI service (ElevenLabs, Retell or Vapi) with an account and API key in the production version.</p></details>
+  <details class="reveal"><summary>Does the booking email really send?</summary><p>Only when an email service is connected. This demo ships unconnected, so it prepares a prefilled email draft and tells you plainly — it never fakes “email sent”. Adding a free Web3Forms key (1 minute, see README) turns on automatic sending.</p></details>
+  <details class="reveal"><summary>What would the real version need?</summary><p>A telephony provider, a human-like voice-AI model, your calendar/CRM, an email service and your business knowledge base. This demo shows the exact customer experience those pieces power.</p></details>
 </section>
 
 <section class="cta reveal">

@@ -89,3 +89,9 @@ footer{text-align:center;color:var(--muted);padding:2rem 1rem;border-top:1px sol
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
 .hero>*{min-width:0}.console{min-width:0;max-width:100%}
 @media(max-width:520px){.nav{gap:1rem}.nav .btn{margin-left:auto;padding:.5rem .9rem}.scenario-tabs{flex-wrap:wrap}.tab{flex:1 1 30%;font-size:.85rem}}
+.hearing-line{text-align:center;color:var(--accent2);font-size:.92rem;min-height:1.4em;margin-top:.2rem}
+.voice-picker-label{display:block;color:var(--muted);font-size:.85rem;margin:.9rem 0 .35rem}
+.voice-picker{width:100%;background:#0a0f1e;border:1px solid var(--border);border-radius:12px;color:var(--text);padding:.6rem .8rem;font-size:.95rem}
+.email-status{color:var(--muted);font-size:.9rem;margin-top:.7rem}
+.mailto-btn{margin-top:.5rem}
+.icon-btn.live{border-color:var(--accent2);box-shadow:0 0 16px rgba(124,108,255,.7)}
