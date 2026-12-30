@@ -37,7 +37,7 @@
       <li>Auto-listens after she speaks, like a real call</li>
       <li>Books from your words + booking email step</li>
     </ul>
-    <p class="demo-note">Demo only — no real phone call is made. The voice is your browser's best built-in female voice (not a recorded human); a production version uses a human-like voice-AI service plus your real phone number, calendar and CRM. Booking email sends automatically only once an email service is connected (see README) — until then the demo prepares a prefilled draft and says so.</p>
+    <p class="demo-note">Demo only — no real phone call is made. Tap the voice widget (bottom corner) to talk to Mia, our human-like ElevenLabs voice agent, by microphone in real time. The on-page console uses your browser's female voice; a production version connects your real phone number, calendar and CRM. Booking email sends automatically only once an email service is connected (see README) — until then the demo prepares a prefilled draft and says so.</p>
   </div>
 
   <div class="console reveal" id="demo">
@@ -152,5 +152,8 @@
   <p>RingReady AI — an original browser demo by Muhammad Sufyan. Simulated call only; no real telephony, no data collected.</p>
 </footer>
 <script src="app.js"></script>
+<!-- Real human-like voice agent (ElevenLabs Mia) — tap the widget to talk by microphone -->
+<elevenlabs-convai agent-id="agent_4001mb30grvqf1jrqrqafgkjdvng"></elevenlabs-convai>
+<script src="https://unpkg.com/@elevenlabs/convai-widget-embed" async type="text/javascript"></script>
 </body>
 </html>
