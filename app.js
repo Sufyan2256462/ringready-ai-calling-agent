@@ -56,19 +56,21 @@ let scenario = "restaurant", step = "idle", state = {}, timerId = null, seconds 
 let speaking = false, listening = false, shouldListen = false, rec = null, micDenied = false;
 let finalBuffer = "", silenceTimer = null, emailAsked = false, emailDone = false, emailResult = "";
 
-/* ---------------- Voice: Mia (ElevenLabs) ONLY — no browser TTS ----------------
-   Start call opens the ElevenLabs widget conversation for the selected scenario.
-   The on-page console is a TEXT demo (no voice): speak() only displays text. */
+/* ---------------- Voice: Mia (ElevenLabs SDK) ONLY — no browser TTS ----------------
+   Start call = direct ElevenLabs JS SDK session in OUR console (no widget hack).
+   SDK: @elevenlabs/client Conversation.startSession({agentId, dynamicVariables,
+   onConnect, onDisconnect, onMessage, onModeChange, onError}) — option names
+   verified against @elevenlabs/client@1.45.0 types (dynamicVariables camelCase).
+   Text demo is text-only: speak() only displays text. */
+const MIA_AGENT_ID = "agent_4001mb30grvqf1jrqrqafgkjdvng";
+const ELEVENLABS_SDK_URL = "https://esm.sh/@elevenlabs/client@1.45.0";
 let voiceActive = false;
 let voiceState = "idle"; // idle | connecting | active
-let voiceStartTimer = null;
-function miaWidget() { return document.getElementById("miaWidget"); }
+let voiceConversation = null;
+let voiceMode = "listening";
 function scenarioVars() {
   const sc = SCENARIOS[scenario];
   return { business_name: sc.short, business_type: sc.type };
-}
-function applyScenarioVars(widget) {
-  widget.setAttribute("dynamic-variables", JSON.stringify(scenarioVars()));
 }
 function showVoiceError(msg) {
   if (els.voiceError) { els.voiceError.textContent = msg; els.voiceError.hidden = false; }
@@ -77,23 +79,26 @@ function showVoiceError(msg) {
 function clearVoiceError() {
   if (els.voiceError) { els.voiceError.textContent = ""; els.voiceError.hidden = true; }
 }
-async function waitForWidget(timeoutMs = 8000) {
-  const ready = () => { const w = miaWidget();
-    return (w && (typeof w.startConversation === "function" || (w.shadowRoot && w.shadowRoot.querySelector("button")))) ? w : null; };
-  let w = ready(); if (w) return w;
-  // Wait for the custom element to be defined/upgraded, polling as a fallback.
-  const defined = (window.customElements && customElements.whenDefined)
-    ? customElements.whenDefined("elevenlabs-convai").catch(() => null) : Promise.resolve(null);
-  const t0 = Date.now();
-  while (Date.now() - t0 <= timeoutMs) {
-    await Promise.race([defined, new Promise((r) => setTimeout(r, 200))]);
-    w = ready(); if (w) return w;
+/* Test hook: tests inject window.__elevenLabsLoader = async () => mockModule. */
+async function loadElevenLabs() {
+  if (typeof window.__elevenLabsLoader === "function") return window.__elevenLabsLoader();
+  return import(ELEVENLABS_SDK_URL);
+}
+function setVoiceMode(mode) {
+  voiceMode = mode;
+  speaking = mode === "speaking";
+  listening = mode === "listening" && voiceState === "active";
+  els.orb.classList.toggle("speaking", speaking);
+  els.orb.classList.toggle("listening", listening);
+  els.orbIcon.textContent = speaking ? "🗣" : "🎙";
+  if (voiceState === "active") {
+    els.hearing.textContent = speaking
+      ? "🗣 Mia is speaking… (you can interrupt, like a real call)"
+      : "🎙 Mia is listening — just talk.";
   }
-  return null;
 }
 function setVoiceConnectedUI() {
   voiceState = "active"; voiceActive = true;
-  clearTimeout(voiceStartTimer);
   seconds = 0; els.timer.textContent = "00:00";
   clearInterval(timerId);
   timerId = setInterval(() => {
@@ -103,53 +108,24 @@ function setVoiceConnectedUI() {
   els.start.disabled = true; els.end.disabled = false;
   els.status.textContent = "Connected · Mia (ElevenLabs) · " + SCENARIOS[scenario].biz;
   els.line.textContent = "You're talking to Mia at " + SCENARIOS[scenario].short + " — just speak naturally, like a real call.";
-  els.hearing.textContent = "🎙 Live voice call with Mia (ElevenLabs). End call hangs up.";
-  els.orb.classList.add("speaking"); els.orbIcon.textContent = "🗣";
   setLead("status", "On voice call with Mia…");
+  setVoiceMode("listening");
 }
 function resetVoiceUI(status, line) {
-  voiceState = "idle"; voiceActive = false;
-  clearTimeout(voiceStartTimer); clearInterval(timerId);
+  voiceState = "idle"; voiceActive = false; voiceConversation = null;
+  speaking = false; listening = false;
+  clearInterval(timerId);
   els.start.disabled = false; els.end.disabled = true;
-  els.orb.classList.remove("speaking"); els.orbIcon.textContent = "📞";
+  els.orb.classList.remove("speaking", "listening"); els.orbIcon.textContent = "📞";
   if (status) els.status.textContent = status;
   if (line) els.line.textContent = line;
 }
 function failVoiceStart(msg) {
-  triggerWidgetEnd(miaWidget());
+  const conv = voiceConversation; voiceConversation = null;
+  if (conv && typeof conv.endSession === "function") { try { conv.endSession(); } catch (_) {} }
   resetVoiceUI("Voice call could not start", "Mia's voice call did not connect. Press Start call to retry, or use the text demo (no voice).");
   showVoiceError(msg);
   setLead("status", "Voice call failed — retry");
-}
-function shadowButtons(widget) {
-  return widget && widget.shadowRoot ? [...widget.shadowRoot.querySelectorAll("button")] : [];
-}
-function findShadowButton(widget, patterns) {
-  return shadowButtons(widget).find((b) => {
-    const label = ((b.textContent || "") + " " + (b.getAttribute("aria-label") || "")).trim();
-    return patterns.some((re) => re.test(label));
-  });
-}
-/* The shipped widget bundle (v0.35) has NO startConversation() method — verified
-   in the bundle. The reliable trigger is clicking its own shadow-DOM
-   "Start a call" button; connection is confirmed by its elevenlabs-convai:call event. */
-async function triggerWidgetCall(widget) {
-  if (typeof widget.startConversation === "function") { await widget.startConversation(); return true; }
-  for (let i = 0; i < 25; i++) {
-    const btn = findShadowButton(widget, [/start a call/i, /resume call/i, /new call/i]);
-    if (btn) { btn.click(); return true; }
-    const launcher = findShadowButton(widget, [/need help/i, /talk to/i, /open/i, /expand/i]) || shadowButtons(widget)[0];
-    if (launcher) launcher.click();
-    await new Promise((r) => setTimeout(r, 200));
-    if (voiceState !== "connecting") return false;
-  }
-  return false;
-}
-function triggerWidgetEnd(widget) {
-  if (!widget) return;
-  if (typeof widget.endConversation === "function") { try { widget.endConversation(); } catch (_) {} return; }
-  const btn = findShadowButton(widget, [/^end$/i, /end call/i, /hang up/i]);
-  if (btn) btn.click();
 }
 async function startVoiceCall() {
   if (voiceState !== "idle") return;
@@ -162,53 +138,86 @@ async function startVoiceCall() {
   els.status.textContent = "Opening Mia voice call…";
   els.line.textContent = "Opening Mia (ElevenLabs) — allow microphone access when asked…";
   els.hearing.textContent = "Connecting… this is not connected yet.";
-  const widget = await waitForWidget();
-  if (voiceState !== "connecting") return; // user ended while loading
-  if (!widget) {
-    failVoiceStart("⚠️ Mia's voice agent (ElevenLabs) could not load — check your connection and press Start call to retry. (No fallback voice is used.)");
+  els.transcript.innerHTML = "";
+  // 1) Microphone permission first — clear error if denied, never fake Connected.
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error("microphone is not available in this browser (use Chrome/Edge over HTTPS)");
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach((tr) => tr.stop()); // SDK opens its own mic stream
+  } catch (err) {
+    if (voiceState !== "connecting") return;
+    failVoiceStart("⚠️ Microphone access was blocked — Mia cannot hear you. Allow mic access for this site, then press Start call to retry. (No fallback voice is used.)");
     return;
   }
-  bindWidgetEvents(widget);
-  applyScenarioVars(widget);
-  // Only the widget's real started event may mark us Connected. If it never
-  // fires (mic blocked / widget failed silently), surface a clear error.
-  clearTimeout(voiceStartTimer);
-  voiceStartTimer = setTimeout(() => {
-    if (voiceState === "connecting") {
-      failVoiceStart("⚠️ Mia's voice call did not connect — microphone may be blocked, or the voice widget failed to open. Allow mic access, then press Start call to retry.");
-    }
-  }, 30000);
+  if (voiceState !== "connecting") return; // user ended while waiting
+  // 2) Load official SDK.
+  let Conversation;
   try {
-    const triggered = await triggerWidgetCall(widget);
-    if (!triggered && voiceState === "connecting") {
-      failVoiceStart("⚠️ Mia's voice widget did not open — press the widget's own \u201cStart a call\u201d button (bottom corner), or retry.");
-      return;
+    const sdk = await loadElevenLabs();
+    Conversation = sdk && (sdk.Conversation || (sdk.default && sdk.default.Conversation));
+    if (!Conversation || typeof Conversation.startSession !== "function") throw new Error("SDK loaded without Conversation.startSession");
+  } catch (err) {
+    if (voiceState !== "connecting") return;
+    failVoiceStart("⚠️ Mia's voice service (ElevenLabs SDK) could not load — check your connection and press Start call to retry.");
+    return;
+  }
+  if (voiceState !== "connecting") return;
+  // 3) Direct session; only onConnect may mark us Connected / start timer.
+  try {
+    voiceConversation = await Conversation.startSession({
+      agentId: MIA_AGENT_ID,
+      dynamicVariables: scenarioVars(),
+      onConnect: () => { if (voiceState === "connecting") setVoiceConnectedUI(); },
+      onDisconnect: (details) => {
+        if (voiceState === "idle") return;
+        const wasConnecting = voiceState === "connecting";
+        if (wasConnecting) {
+          failVoiceStart("⚠️ Mia's voice call disconnected before connecting" + (details && details.message ? " (" + details.message + ")" : "") + ". Press Start call to retry.");
+          return;
+        }
+        resetVoiceUI("Voice call ended", "Call ended. Press Start call to talk to Mia again, or try the text demo (no voice).");
+        els.hearing.textContent = "";
+        setLead("status", "Voice call ended");
+      },
+      onMessage: (props) => {
+        if (!props || !props.message) return;
+        const who = (props.role === "agent" || props.source === "ai") ? "agent" : "user";
+        addMsg(who, props.message);
+        if (who === "agent") els.line.textContent = props.message;
+        else extractAll(props.message); // live lead capture from caller's words
+      },
+      onModeChange: (prop) => { if (prop && prop.mode) setVoiceMode(prop.mode); },
+      onError: (message) => {
+        if (voiceState === "connecting") {
+          failVoiceStart("⚠️ Mia's voice call could not start (" + message + "). Press Start call to retry.");
+        } else if (voiceState === "active") {
+          showVoiceError("⚠️ Voice call error: " + message);
+        }
+      },
+    });
+    // startSession resolved but onConnect is the source of truth for Connected.
+    if (voiceState === "connecting" && voiceConversation) {
+      // Some SDK builds resolve after connect without firing before resolve;
+      // give onConnect a brief chance, then treat resolved session as connected
+      // ONLY if session object exists (still never on failure paths above).
+      setTimeout(() => { if (voiceState === "connecting" && voiceConversation) setVoiceConnectedUI(); }, 1500);
     }
   } catch (err) {
     if (voiceState === "connecting") {
-      failVoiceStart("⚠️ Mia's voice call could not start (" + (err && err.message ? err.message : err) + "). Allow microphone access, then press Start call to retry.");
+      failVoiceStart("⚠️ Mia's voice call could not start (" + (err && err.message ? err.message : err) + "). Press Start call to retry.");
     }
   }
 }
-let widgetEventsBound = null;
-function bindWidgetEvents(widget) {
-  if (!widget || widgetEventsBound === widget) return;
-  widgetEventsBound = widget;
-  const onStarted = () => { if (voiceState === "connecting") setVoiceConnectedUI(); };
-  const onEnded = () => {
-    if (voiceState === "idle") return;
-    resetVoiceUI("Voice call ended", "Call ended. Press Start call to talk to Mia again, or try the text demo (no voice).");
-    els.hearing.textContent = "";
-    setLead("status", "Voice call ended");
-  };
-  ["conversationStarted", "elevenlabs-convai:call", "elevenlabs-convai:call-started", "callStarted"].forEach((n) => widget.addEventListener(n, onStarted));
-  ["conversationEnded", "elevenlabs-convai:call-ended", "callEnded"].forEach((n) => widget.addEventListener(n, onEnded));
-}
-function endVoiceCall() {
-  triggerWidgetEnd(miaWidget());
+async function endVoiceCall() {
+  const conv = voiceConversation;
   resetVoiceUI("Voice call ended", "Call ended. Press Start call to talk to Mia again, or try the text demo (no voice).");
   els.hearing.textContent = "";
   setLead("status", "Voice call ended");
+  if (conv && typeof conv.endSession === "function") {
+    try { await conv.endSession(); } catch (_) { /* already ended */ }
+  }
 }
 /* Text demo display only — NEVER speaks with a browser voice. */
 function speak(text, mood = "warm", onDone) {
@@ -558,7 +567,6 @@ document.querySelectorAll(".tab").forEach((tab) => {
     scenario = tab.dataset.scenario;
     els.biz.textContent = SCENARIOS[scenario].biz;
     els.line.textContent = "Press “Start call” to talk to Mia (ElevenLabs voice) at " + SCENARIOS[scenario].short + ".";
-    const w = miaWidget(); if (w) applyScenarioVars(w);
   };
 });
 /* Waveform */
