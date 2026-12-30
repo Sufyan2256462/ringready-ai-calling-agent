@@ -5,9 +5,9 @@ Browser-based AI calling/voice agent demo for small businesses (restaurant, clin
 **Live demo:** https://sufyan2256462.github.io/ringready-ai-calling-agent/
 
 ## What it does
-- Simulated live call UI with animated waveform and call timer
-- Agent "Mia" speaks with the most natural **female voice built into your browser** (auto-selected: Google UK English Female, Microsoft Aria/Jenny/Natasha, Samantha, Zira…), with a voice-picker dropdown, expressive script (fillers, soft "haha", pauses between sentences) and mood-based rate/pitch (cheerful greeting, excited confirmation, calm pricing)
-- **Real-time conversation:** after Mia speaks, the microphone auto-listens (continuous recognition with live interim captions — "🎙 Hearing: …"); you can interrupt her by talking or typing (barge-in), like a real call. Typing and quick replies always work as fallback; mic denial is handled gracefully
+- **Start call = real voice call with Mia (ElevenLabs)** — human-like female voice (Jessica, expressive mode), same voice for all three scenarios. The button starts the embedded ElevenLabs widget conversation (`startConversation()`), passing scenario dynamic variables (`business_name`, `business_type`: Bella Italia/restaurant, BrightSmile Dental/dental clinic, Glow Studio/salon); End call calls `endConversation()`
+- **No browser voice anywhere:** the old speechSynthesis voice and voice picker are removed. If the ElevenLabs widget fails to load or start, the page shows a clear error with retry — it never silently falls back to a robotic voice
+- **Text demo (no voice)** button: the on-page console (typing/quick replies, booking extraction, transcript, lead panel, email step) as a clearly labelled no-voice fallback
 - Booking from your actual words: name, service and time are extracted from free-form speech ("Hi, my name is Ahmed, table for two today at 7 pm" books in one turn), lead panel updates live
 - **Booking email step:** Mia asks for your email (spoken "ahmed at gmail dot com" works) and sends the booking summary — see activation below
 - Live transcript, lead-captured panel and automatic call summary
@@ -21,13 +21,13 @@ The demo ships **unconnected** — it never fakes "email sent". Until configured
 3. Redeploy. Booking summaries then arrive by email in real time, and the UI confirms the actual send result.
 
 ## Honest limits
-This is a **browser demo only** — no real phone call is made. The voice is the browser's best built-in female voice, **not a recorded human**: real laughter, emotion and human-like expression need a voice-AI service (ElevenLabs / Retell / Vapi) with an account and API key. Speech recognition works best in Chrome. A production version connects telephony, a voice-AI model, the business calendar/CRM, an email service and its knowledge base. No API keys or secrets are included.
+This is a **browser demo** — no phone number is dialled. Mia's voice is ElevenLabs human-like voice AI (agent `agent_4001mb30grvqf1jrqrqafgkjdvng`, public widget embed, no API key in code), AI-generated, not a recorded person. Free ElevenLabs tier = **15 agent minutes/month**, so demo calls must stay short; a client version needs a paid plan. For scenario personalisation the agent prompt should reference `{{business_name}}` / `{{business_type}}` (the site passes them as dynamic variables on every Start call). A production version connects telephony, the business calendar/CRM, an email service and its knowledge base.
 
 ## Run locally
 Open `index.html` in a browser, or serve the folder: `python3 -m http.server` (microphone needs localhost or HTTPS).
 
 ## Stack
-HTML, CSS, vanilla JavaScript, Web Speech API (speechSynthesis + SpeechRecognition), Canvas waveform.
+HTML, CSS, vanilla JavaScript, ElevenLabs Conversational AI widget (Mia voice), Canvas waveform.
 
 ## Competitor research note
 Format informed by public AI voice-agent product sites (live demo call, transcript, booking, post-call summary/lead capture) — original design and code, no copied assets, copy or branding.

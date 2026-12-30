@@ -16,7 +16,7 @@ const BOOKING_EMAIL_ENDPOINT = "";    // or a FormSubmit/custom endpoint URL
 
 const SCENARIOS = {
   restaurant: {
-    biz: "Bella Italia — Restaurant", short: "Bella Italia",
+    biz: "Bella Italia — Restaurant", short: "Bella Italia", type: "restaurant",
     greet: "Hi hi! Thanks so much for calling Bella Italia, I'm Mia. Haha, you caught us right before the dinner rush — perfect timing. I can book a table, sort a takeaway, or answer questions. What can I do for you?",
     services: ["Table for two", "Table for four", "Family table for six", "Takeaway order"],
     serviceKeys: [["table for two", "Table for two"], ["table for 2", "Table for two"], ["two people", "Table for two"], ["table for four", "Table for four"], ["table for 4", "Table for four"], ["four people", "Table for four"], ["family", "Family table for six"], ["six", "Family table for six"], ["takeaway", "Takeaway order"], ["take away", "Takeaway order"], ["table", "Table for two"]],
@@ -25,7 +25,7 @@ const SCENARIOS = {
     confirm: (s) => `Yay, done! Haha, that was easy. ${s.name}, your ${s.service.toLowerCase()} is reserved for ${s.time}. I've got you all locked in.`,
   },
   clinic: {
-    biz: "BrightSmile Dental — Clinic", short: "BrightSmile Dental",
+    biz: "BrightSmile Dental — Clinic", short: "BrightSmile Dental", type: "dental clinic",
     greet: "Hello hello, thanks for calling BrightSmile Dental, I'm Mia. Don't worry, I'll make this quick and painless — well, the booking part, anyway. Haha. I can book an appointment or answer treatment questions. How can I help?",
     services: ["Check-up & clean", "Tooth pain visit", "Whitening consult", "Braces consult"],
     serviceKeys: [["check", "Check-up & clean"], ["clean", "Check-up & clean"], ["pain", "Tooth pain visit"], ["hurt", "Tooth pain visit"], ["whiten", "Whitening consult"], ["brace", "Braces consult"], ["appointment", "Check-up & clean"], ["checkup", "Check-up & clean"], ["dental", "Check-up & clean"]],
@@ -34,7 +34,7 @@ const SCENARIOS = {
     confirm: (s) => `Perfect, all booked! ${s.name}, your ${s.service.toLowerCase()} is set for ${s.time}. Just pop in ten minutes early, okay?`,
   },
   salon: {
-    biz: "Glow Studio — Salon", short: "Glow Studio",
+    biz: "Glow Studio — Salon", short: "Glow Studio", type: "salon",
     greet: "Hey hey, thanks for calling Glow Studio, I'm Mia. Ooh, someone's treating themselves — I love it. Haha. I can book your appointment or talk services and prices. What are we doing today?",
     services: ["Haircut & finish", "Balayage colour", "Manicure", "Bridal trial"],
     serviceKeys: [["haircut", "Haircut & finish"], ["hair cut", "Haircut & finish"], ["balayage", "Balayage colour"], ["colour", "Balayage colour"], ["color", "Balayage colour"], ["manicure", "Manicure"], ["nails", "Manicure"], ["bridal", "Bridal trial"], ["bride", "Bridal trial"], ["hair", "Haircut & finish"]],
@@ -48,104 +48,102 @@ const $ = (id) => document.getElementById(id);
 const els = {
   biz: $("bizName"), status: $("callStatus"), timer: $("callTimer"), orb: $("orb"), orbIcon: $("orbIcon"),
   line: $("agentLine"), hearing: $("hearingLine"), chips: $("quickReplies"), form: $("replyForm"), input: $("replyInput"),
-  mic: $("micBtn"), send: $("sendBtn"), start: $("startBtn"), end: $("endBtn"), voice: $("voiceToggle"),
-  autoListen: $("autoListenToggle"), voicePicker: $("voicePicker"), emailStatus: $("emailStatus"),
+  mic: $("micBtn"), send: $("sendBtn"), start: $("startBtn"), end: $("endBtn"),
+  textDemo: $("textDemoBtn"), voiceError: $("voiceError"), emailStatus: $("emailStatus"),
   transcript: $("transcript"), summary: $("summary"),
 };
 let scenario = "restaurant", step = "idle", state = {}, timerId = null, seconds = 0;
 let speaking = false, listening = false, shouldListen = false, rec = null, micDenied = false;
 let finalBuffer = "", silenceTimer = null, emailAsked = false, emailDone = false, emailResult = "";
 
-/* ---------------- Voice: pick the most natural female voice available ---------------- */
-const FEMALE_PREFS = [
-  /google uk english female/i, /microsoft aria/i, /microsoft jenny/i, /microsoft natasha/i,
-  /microsoft sonia/i, /microsoft libby/i, /samantha/i, /microsoft zira/i, /google us english/i,
-  /karen/i, /moira/i, /tessa/i, /fiona/i, /veena/i, /female/i, /zira/i, /aria/i, /jenny/i,
-];
-function voiceScore(v) {
-  let s = 0;
-  FEMALE_PREFS.forEach((re, i) => { if (re.test(v.name)) s += (FEMALE_PREFS.length - i) * 10; });
-  if (/^en[-_]GB/i.test(v.lang)) s += 6; else if (/^en[-_]US/i.test(v.lang)) s += 5; else if (/^en/i.test(v.lang)) s += 3;
-  if (/natural|neural|online/i.test(v.name)) s += 8;
-  if (/male|david|daniel|alex|fred|george|ryan|christopher|eric|guy/i.test(v.name) && !/female/i.test(v.name)) s -= 60;
-  return s;
+/* ---------------- Voice: Mia (ElevenLabs) ONLY — no browser TTS ----------------
+   Start call opens the ElevenLabs widget conversation for the selected scenario.
+   The on-page console is a TEXT demo (no voice): speak() only displays text. */
+let voiceActive = false;
+function miaWidget() { return document.getElementById("miaWidget"); }
+function scenarioVars() {
+  const sc = SCENARIOS[scenario];
+  return { business_name: sc.short, business_type: sc.type };
 }
-function englishVoices() {
-  if (!("speechSynthesis" in window)) return [];
-  return speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang)).sort((a, b) => voiceScore(b) - voiceScore(a));
+function applyScenarioVars(widget) {
+  widget.setAttribute("dynamic-variables", JSON.stringify(scenarioVars()));
 }
-function chosenVoice() {
-  const list = englishVoices();
-  if (!list.length) return null;
-  const saved = els.voicePicker && els.voicePicker.value;
-  return list.find((v) => v.name === saved) || list[0];
+function showVoiceError(msg) {
+  if (els.voiceError) { els.voiceError.textContent = msg; els.voiceError.hidden = false; }
+  els.hearing.textContent = msg;
 }
-function fillVoicePicker() {
-  if (!els.voicePicker) return;
-  const list = englishVoices();
-  if (!list.length) { els.voicePicker.innerHTML = "<option value=\"\">Default female voice (browser)</option>"; els.voicePicker.value = ""; return; }
-  const saved = localStorage.getItem("ringready-voice");
-  els.voicePicker.innerHTML = "";
-  list.slice(0, 14).forEach((v, i) => {
-    const o = document.createElement("option");
-    o.value = v.name;
-    o.textContent = (i === 0 ? "★ " : "") + v.name.replace(/^Microsoft |^Google /, "") + " (" + v.lang + ")";
-    els.voicePicker.appendChild(o);
-  });
-  els.voicePicker.value = list.some((v) => v.name === saved) ? saved : list[0].name;
+function clearVoiceError() {
+  if (els.voiceError) { els.voiceError.textContent = ""; els.voiceError.hidden = true; }
 }
-fillVoicePicker();
-if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = fillVoicePicker;
-if (els.voicePicker) els.voicePicker.onchange = () => {
-  localStorage.setItem("ringready-voice", els.voicePicker.value);
-  if (step === "idle" || step === "done") speak("Hi! I'm Mia. Haha, how do I sound now? Pick the voice you like best.", "cheerful");
-};
-
-/* Expressive speech: chunked sentences with pauses + mood-based rate/pitch */
-const MOODS = {
-  cheerful: { rate: 1.04, pitch: 1.18 }, excited: { rate: 1.07, pitch: 1.24 },
-  warm: { rate: 1.0, pitch: 1.12 }, calm: { rate: 0.96, pitch: 1.06 },
-};
+async function waitForWidget(timeoutMs = 6000) {
+  const t0 = Date.now();
+  for (;;) {
+    const w = miaWidget();
+    if (w && typeof w.startConversation === "function") return w;
+    if (Date.now() - t0 > timeoutMs) return null;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
+async function startVoiceCall() {
+  if (voiceActive) return;
+  clearVoiceError();
+  els.start.disabled = true;
+  els.status.textContent = "Connecting to Mia (ElevenLabs)…";
+  els.line.textContent = "Connecting you to Mia — allow microphone access when asked…";
+  const widget = await waitForWidget();
+  if (!widget) {
+    els.start.disabled = false;
+    els.status.textContent = "Voice agent failed to load";
+    showVoiceError("⚠️ Mia's voice agent (ElevenLabs) could not load — check your connection and press Start call to retry. (No fallback voice is used.)");
+    return;
+  }
+  try {
+    applyScenarioVars(widget);
+    await widget.startConversation();
+  } catch (err) {
+    els.start.disabled = false;
+    els.status.textContent = "Voice call could not start";
+    showVoiceError("⚠️ Mia's voice call could not start (" + (err && err.message ? err.message : err) + "). Allow microphone access, then press Start call to retry.");
+    return;
+  }
+  voiceActive = true;
+  seconds = 0; els.timer.textContent = "00:00";
+  clearInterval(timerId);
+  timerId = setInterval(() => {
+    seconds++;
+    els.timer.textContent = String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
+  }, 1000);
+  els.end.disabled = false;
+  els.status.textContent = "Connected · Mia (ElevenLabs) · " + SCENARIOS[scenario].biz;
+  els.line.textContent = "You're talking to Mia at " + SCENARIOS[scenario].short + " — just speak naturally, like a real call.";
+  els.hearing.textContent = "🎙 Live voice call with Mia (ElevenLabs). End call hangs up.";
+  els.orb.classList.add("speaking"); els.orbIcon.textContent = "🗣";
+  setLead("status", "On voice call with Mia…");
+}
+function endVoiceCall() {
+  const widget = miaWidget();
+  if (widget && typeof widget.endConversation === "function") {
+    try { widget.endConversation(); } catch (_) { /* already ended */ }
+  }
+  voiceActive = false;
+  clearInterval(timerId);
+  els.start.disabled = false; els.end.disabled = true;
+  els.orb.classList.remove("speaking"); els.orbIcon.textContent = "📞";
+  els.status.textContent = "Voice call ended";
+  els.line.textContent = "Call ended. Press Start call to talk to Mia again, or try the text demo (no voice).";
+  els.hearing.textContent = "";
+  setLead("status", "Voice call ended");
+}
+/* Text demo display only — NEVER speaks with a browser voice. */
 function speak(text, mood = "warm", onDone) {
   els.line.textContent = text;
   addMsg("agent", text);
-  stopListening();
-  if (!els.voice.checked || !("speechSynthesis" in window)) { maybeAutoListen(); if (onDone) onDone(); return; }
-  speechSynthesis.cancel();
-  const chunks = text.match(/[^.!?…]+[.!?…]+["']?\s*|[^.!?…]+$/g) || [text];
-  const v = chosenVoice();
-  const m = MOODS[mood] || MOODS.warm;
-  speaking = true; els.orb.classList.add("speaking"); els.orbIcon.textContent = "🗣";
-  let i = 0;
-  const next = () => {
-    if (i >= chunks.length) {
-      speaking = false; els.orb.classList.remove("speaking"); els.orbIcon.textContent = "📞";
-      maybeAutoListen(); if (onDone) onDone(); return;
-    }
-    const u = new SpeechSynthesisUtterance(chunks[i].trim());
-    if (v) { try { u.voice = v; } catch (_) { /* voice vanished; browser default speaks */ } u.lang = v.lang; }
-    u.rate = m.rate + (i % 2 ? -0.02 : 0.01);
-    u.pitch = m.pitch + (/haha|yay|ooh|lovely/i.test(chunks[i]) ? 0.08 : 0);
-    u.onend = () => { i++; setTimeout(next, 180); };       // natural pause between sentences
-    u.onerror = () => { i++; next(); };
-    speechSynthesis.speak(u);
-  };
-  next();
+  if (onDone) onDone();
 }
-function bargeIn() {  // user starts talking/typing -> agent stops, like a real call
-  if (speaking && "speechSynthesis" in window) {
-    speechSynthesis.cancel(); speaking = false;
-    els.orb.classList.remove("speaking"); els.orbIcon.textContent = "📞";
-  }
-}
+function bargeIn() { /* text demo has no agent audio to interrupt */ }
 
 /* ---------------- Real-time listening (auto, interim results, barge-in) ---------------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-function maybeAutoListen() {
-  if (step === "idle" || step === "done" || micDenied || !SR) return;
-  if (els.autoListen && !els.autoListen.checked) return;
-  startListening();
-}
 function startListening() {
   if (!SR || listening || step === "idle" || step === "done") return;
   bargeIn();
@@ -421,7 +419,7 @@ function handleUser(raw) {
   askNext();
 }
 
-function startCall() {
+function startTextDemo() {
   state = {}; seconds = 0; step = "greet"; emailAsked = false; emailDone = false; emailResult = ""; micDenied = false;
   els.transcript.innerHTML = "";
   ["name", "service", "time", "intent", "email"].forEach((k) => setLead(k, "—"));
@@ -430,7 +428,7 @@ function startCall() {
   els.summary.innerHTML = '<p class="muted">Call in progress — summary appears when it ends.</p>';
   els.start.disabled = true; els.end.disabled = false;
   els.input.disabled = false; els.send.disabled = false; els.mic.disabled = false;
-  els.status.textContent = "Connected · simulated line · talk naturally";
+  els.status.textContent = "Text demo (no voice) · type or tap replies";
   els.timer.textContent = "00:00";
   clearInterval(timerId);
   timerId = setInterval(() => {
@@ -460,8 +458,10 @@ function finishCall() {
        <p class="muted">Duration: ${els.timer.textContent} · Next step: team follow-up. (Demo summary.)</p>`;
   return wasStep;
 }
-els.start.onclick = startCall;
+els.start.onclick = startVoiceCall;
+if (els.textDemo) els.textDemo.onclick = () => { if (!voiceActive) startTextDemo(); };
 els.end.onclick = () => {
+  if (voiceActive) { endVoiceCall(); return; }
   bargeIn();
   const booked = state.name && state.service && state.time;
   if (booked && !emailDone && step !== "idle" && step !== "done") {
@@ -473,12 +473,13 @@ els.end.onclick = () => {
 els.form.onsubmit = (e) => { e.preventDefault(); handleUser(els.input.value); };
 document.querySelectorAll(".tab").forEach((tab) => {
   tab.onclick = () => {
-    if (step !== "idle" && step !== "done") return;
+    if (voiceActive || (step !== "idle" && step !== "done")) return;
     document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
     tab.classList.add("active");
     scenario = tab.dataset.scenario;
     els.biz.textContent = SCENARIOS[scenario].biz;
-    els.line.textContent = "Press “Start call” and Mia will greet you — then just talk.";
+    els.line.textContent = "Press “Start call” to talk to Mia (ElevenLabs voice) at " + SCENARIOS[scenario].short + ".";
+    const w = miaWidget(); if (w) applyScenarioVars(w);
   };
 });
 /* Waveform */
