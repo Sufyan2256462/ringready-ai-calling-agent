@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RingReady AI — AI Calling Agent Demo for Small Businesses</title>
+<meta name="description" content="Browser-based AI calling agent demo: simulated live call, voice replies, booking flow, transcript, call summary and lead capture for restaurants, clinics and salons.">
+<meta property="og:title" content="RingReady AI — AI Calling Agent Demo">
+<meta property="og:description" content="Talk to the demo agent in your browser. It books, summarises and captures the lead — no real phone call is made.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="bg-orbs" aria-hidden="true"><span></span><span></span><span></span></div>
+<header class="nav">
+  <a class="logo" href="#top"><span class="logo-dot"></span>RingReady<em>AI</em></a>
+  <nav>
+    <a href="#demo">Live demo</a><a href="#features">Features</a><a href="#how">How it works</a><a href="#faq">FAQ</a>
+  </nav>
+  <a class="btn btn-small" href="#demo">Try the call</a>
+</header>
+
+<main id="top">
+<section class="hero">
+  <div class="hero-copy reveal">
+    <p class="eyebrow">AI CALLING AGENT · BROWSER DEMO</p>
+    <h1>Your business answers every call. <span>Even at 2 a.m.</span></h1>
+    <p class="lead">RingReady is an AI voice agent demo for restaurants, clinics and salons. Start the simulated call, talk or tap your replies, and watch it book the appointment, write the transcript and capture the lead — live, in your browser.</p>
+    <div class="hero-cta">
+      <a class="btn" href="#demo">▶ Start demo call</a>
+      <a class="btn btn-ghost" href="#features">See features</a>
+    </div>
+    <ul class="hero-points">
+      <li>Speaks back with real browser voice</li>
+      <li>Books name, service &amp; time</li>
+      <li>Transcript + summary + lead card</li>
+    </ul>
+    <p class="demo-note">Demo only — no real phone call is made and nothing is sent anywhere. A production version connects to your real phone number, calendar and CRM.</p>
+  </div>
+
+  <div class="console reveal" id="demo">
+    <div class="console-head">
+      <div>
+        <strong id="bizName">Bella Italia — Restaurant</strong>
+        <small id="callStatus">Ready · simulated line</small>
+      </div>
+      <span class="timer" id="callTimer">00:00</span>
+    </div>
+
+    <div class="scenario-tabs" role="tablist" aria-label="Choose business type">
+      <button class="tab active" data-scenario="restaurant">🍽 Restaurant</button>
+      <button class="tab" data-scenario="clinic">🩺 Clinic</button>
+      <button class="tab" data-scenario="salon">💇 Salon</button>
+    </div>
+
+    <div class="orb-wrap">
+      <canvas id="wave" width="560" height="120" aria-hidden="true"></canvas>
+      <div class="orb" id="orb"><span id="orbIcon">📞</span></div>
+    </div>
+    <p class="agent-line" id="agentLine">Press “Start call” and the agent will greet you.</p>
+
+    <div class="quick-replies" id="quickReplies"></div>
+
+    <form class="reply-form" id="replyForm">
+      <input id="replyInput" type="text" placeholder="Type your reply…" autocomplete="off" disabled>
+      <button type="button" id="micBtn" class="icon-btn" title="Speak your reply" disabled>🎙</button>
+      <button type="submit" class="btn btn-small" id="sendBtn" disabled>Send</button>
+    </form>
+
+    <div class="call-controls">
+      <button class="btn" id="startBtn">▶ Start call</button>
+      <button class="btn btn-danger" id="endBtn" disabled>End call</button>
+      <label class="voice-toggle"><input type="checkbox" id="voiceToggle" checked> Agent voice</label>
+    </div>
+  </div>
+</section>
+
+<section class="panels">
+  <article class="panel reveal">
+    <h2>Live transcript</h2>
+    <div class="transcript" id="transcript"><p class="muted">The conversation will appear here, line by line.</p></div>
+  </article>
+  <article class="panel reveal">
+    <h2>Lead captured</h2>
+    <dl class="lead" id="leadPanel">
+      <div><dt>Name</dt><dd data-lead="name">—</dd></div>
+      <div><dt>Service</dt><dd data-lead="service">—</dd></div>
+      <div><dt>Preferred time</dt><dd data-lead="time">—</dd></div>
+      <div><dt>Intent</dt><dd data-lead="intent">—</dd></div>
+      <div><dt>Status</dt><dd data-lead="status">Waiting for call</dd></div>
+    </dl>
+  </article>
+  <article class="panel reveal">
+    <h2>Call summary</h2>
+    <div id="summary"><p class="muted">End the call and the agent writes a summary your team can act on.</p></div>
+  </article>
+</section>
+
+<section id="features" class="section">
+  <p class="eyebrow reveal">WHY BUSINESSES WANT THIS</p>
+  <h2 class="reveal">Not voicemail. A front desk that never sleeps.</h2>
+  <div class="bento">
+    <article class="card reveal"><span>🌙</span><h3>Answers after hours</h3><p>Nights, weekends and lunch rush — the agent picks up when your team can't, so bookings stop leaking to competitors.</p></article>
+    <article class="card reveal"><span>📅</span><h3>Books while talking</h3><p>It collects name, service and preferred time in conversation and confirms the slot before hanging up.</p></article>
+    <article class="card reveal"><span>🧾</span><h3>Transcript &amp; summary</h3><p>Every call ends with a readable transcript and a short summary, ready to drop into your CRM or inbox.</p></article>
+    <article class="card reveal"><span>🎯</span><h3>Lead qualification</h3><p>Intent is detected live — booking, pricing question or support — so hot leads reach you first.</p></article>
+    <article class="card reveal"><span>🗣</span><h3>Natural voice, your brand</h3><p>Greeting, services, hours and FAQs come from your business knowledge, in a voice that fits your brand.</p></article>
+    <article class="card reveal"><span>🤝</span><h3>Human handoff</h3><p>Anything sensitive or unusual can be routed to a person with the full context already captured.</p></article>
+  </div>
+</section>
+
+<section id="how" class="section">
+  <p class="eyebrow reveal">HOW IT WORKS</p>
+  <h2 class="reveal">From missed calls to booked customers</h2>
+  <ol class="steps">
+    <li class="reveal"><strong>01 · Connect</strong><p>Your existing number forwards to the agent, or it gets its own line.</p></li>
+    <li class="reveal"><strong>02 · Train</strong><p>Services, hours, prices and FAQs teach it how your business talks.</p></li>
+    <li class="reveal"><strong>03 · Answer &amp; book</strong><p>It answers, qualifies and books into your calendar in real time.</p></li>
+    <li class="reveal"><strong>04 · Follow up</strong><p>You get the transcript, summary and lead the moment the call ends.</p></li>
+  </ol>
+</section>
+
+<section id="faq" class="section faq">
+  <p class="eyebrow reveal">FAQ</p>
+  <h2 class="reveal">Honest answers</h2>
+  <details class="reveal"><summary>Is this demo a real phone call?</summary><p>No. This page simulates the call in your browser using built-in speech voices. Nothing is dialled and no data leaves your device. A production build connects telephony, a calendar and your CRM.</p></details>
+  <details class="reveal"><summary>Can I talk instead of typing?</summary><p>Yes — where your browser supports speech recognition (Chrome works best), tap the microphone and speak. Typing and the quick-reply buttons always work.</p></details>
+  <details class="reveal"><summary>What would the real version need?</summary><p>A telephony provider, a voice-AI model, your calendar/CRM and your business knowledge base. This demo shows the exact customer experience those pieces power.</p></details>
+</section>
+
+<section class="cta reveal">
+  <h2>Want this answering for your business?</h2>
+  <p>I build AI voice agents, websites and booking systems for startups and small businesses.</p>
+  <div class="hero-cta">
+    <a class="btn" href="https://www.linkedin.com/in/m-sufyan-80750a2b0/" target="_blank" rel="noopener">Connect on LinkedIn</a>
+    <a class="btn btn-ghost" href="https://sufyan-3d-portfolio.vercel.app" target="_blank" rel="noopener">See my portfolio</a>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p>RingReady AI — an original browser demo by Muhammad Sufyan. Simulated call only; no real telephony, no data collected.</p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
