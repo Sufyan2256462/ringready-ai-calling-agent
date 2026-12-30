@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RingReady AI — AI Calling Agent Demo for Small Businesses</title>
-<meta name="description" content="Browser-based AI calling agent demo: simulated live call, voice replies, booking flow, transcript, call summary and lead capture for restaurants, clinics and salons.">
+<meta name="description" content="Browser-based AI calling agent demo: real-time voice call with Mia (ElevenLabs), booking flow, transcript, call summary and lead capture for restaurants, clinics and salons.">
 <meta property="og:title" content="RingReady AI — AI Calling Agent Demo">
 <meta property="og:description" content="Talk to the demo agent in your browser. It books, summarises and captures the lead — no real phone call is made.">
 <meta property="og:type" content="website">
@@ -27,7 +27,7 @@
   <div class="hero-copy reveal">
     <p class="eyebrow">AI CALLING AGENT · BROWSER DEMO</p>
     <h1>Your business answers every call. <span>Even at 2 a.m.</span></h1>
-    <p class="lead">RingReady is an AI voice agent demo for restaurants, clinics and salons. Start the simulated call and just talk — Mia listens in real time, books from what you actually say, writes the transcript and captures the lead, live in your browser.</p>
+    <p class="lead">RingReady is an AI voice agent demo for restaurants, clinics and salons. Start the call and just talk — Mia listens in real time, books from what you actually say, writes the transcript and captures the lead, live in your browser.</p>
     <div class="hero-cta">
       <a class="btn" href="#demo">▶ Start demo call</a>
       <a class="btn btn-ghost" href="#features">See features</a>
@@ -44,7 +44,7 @@
     <div class="console-head">
       <div>
         <strong id="bizName">Bella Italia — Restaurant</strong>
-        <small id="callStatus">Ready · simulated line</small>
+        <small id="callStatus">Ready · Mia voice (ElevenLabs)</small>
       </div>
       <span class="timer" id="callTimer">00:00</span>
     </div>
@@ -148,11 +148,11 @@
 </main>
 
 <footer>
-  <p>RingReady AI — an original browser demo by Muhammad Sufyan. Simulated call only; no real telephony, no data collected.</p>
+  <p>RingReady AI — an original browser demo by Muhammad Sufyan. Browser voice demo; no phone number is dialled, no data collected.</p>
 </footer>
 <script src="app.js"></script>
 <!-- Real human-like voice agent (ElevenLabs Mia) — tap the widget to talk by microphone -->
-<elevenlabs-convai id="miaWidget" agent-id="agent_4001mb30grvqf1jrqrqafgkjdvng"></elevenlabs-convai>
+<elevenlabs-convai id="miaWidget" dynamic-variables='{"business_name":"Bella Italia","business_type":"restaurant"}' agent-id="agent_4001mb30grvqf1jrqrqafgkjdvng"></elevenlabs-convai>
 <script src="https://unpkg.com/@elevenlabs/convai-widget-embed" async type="text/javascript"></script>
 </body>
 </html>
