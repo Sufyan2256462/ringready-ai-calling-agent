@@ -28,7 +28,7 @@ const SCENARIOS = {
     biz: "BrightSmile Dental — Clinic", short: "BrightSmile Dental",
     greet: "Hello hello, thanks for calling BrightSmile Dental, I'm Mia. Don't worry, I'll make this quick and painless — well, the booking part, anyway. Haha. I can book an appointment or answer treatment questions. How can I help?",
     services: ["Check-up & clean", "Tooth pain visit", "Whitening consult", "Braces consult"],
-    serviceKeys: [["check", "Check-up & clean"], ["clean", "Check-up & clean"], ["pain", "Tooth pain visit"], ["hurt", "Tooth pain visit"], ["whiten", "Whitening consult"], ["brace", "Braces consult"], ["appointment", "Check-up & clean"]],
+    serviceKeys: [["check", "Check-up & clean"], ["clean", "Check-up & clean"], ["pain", "Tooth pain visit"], ["hurt", "Tooth pain visit"], ["whiten", "Whitening consult"], ["brace", "Braces consult"], ["appointment", "Check-up & clean"], ["checkup", "Check-up & clean"], ["dental", "Check-up & clean"]],
     serviceQ: "Of course, no problem at all. Is it a check-up and clean, tooth pain, whitening, or braces you're after?",
     times: ["Tomorrow 10:00 AM", "Tomorrow 3:30 PM", "Friday 11:00 AM"],
     confirm: (s) => `Perfect, all booked! ${s.name}, your ${s.service.toLowerCase()} is set for ${s.time}. Just pop in ten minutes early, okay?`,
@@ -37,7 +37,7 @@ const SCENARIOS = {
     biz: "Glow Studio — Salon", short: "Glow Studio",
     greet: "Hey hey, thanks for calling Glow Studio, I'm Mia. Ooh, someone's treating themselves — I love it. Haha. I can book your appointment or talk services and prices. What are we doing today?",
     services: ["Haircut & finish", "Balayage colour", "Manicure", "Bridal trial"],
-    serviceKeys: [["haircut", "Haircut & finish"], ["hair cut", "Haircut & finish"], ["balayage", "Balayage colour"], ["colour", "Balayage colour"], ["color", "Balayage colour"], ["manicure", "Manicure"], ["nails", "Manicure"], ["bridal", "Bridal trial"], ["bride", "Bridal trial"]],
+    serviceKeys: [["haircut", "Haircut & finish"], ["hair cut", "Haircut & finish"], ["balayage", "Balayage colour"], ["colour", "Balayage colour"], ["color", "Balayage colour"], ["manicure", "Manicure"], ["nails", "Manicure"], ["bridal", "Bridal trial"], ["bride", "Bridal trial"], ["hair", "Haircut & finish"]],
     serviceQ: "Lovely choice. Are we thinking haircut, balayage colour, manicure, or a bridal trial?",
     times: ["Today 4:00 PM", "Tomorrow 12:00 PM", "Saturday 2:00 PM"],
     confirm: (s) => `Yay, you're in! ${s.name}, your ${s.service.toLowerCase()} is booked for ${s.time}. We can't wait to see you.`,
@@ -54,7 +54,7 @@ const els = {
 };
 let scenario = "restaurant", step = "idle", state = {}, timerId = null, seconds = 0;
 let speaking = false, listening = false, shouldListen = false, rec = null, micDenied = false;
-let finalBuffer = "", silenceTimer = null, emailAsked = false, emailResult = "";
+let finalBuffer = "", silenceTimer = null, emailAsked = false, emailDone = false, emailResult = "";
 
 /* ---------------- Voice: pick the most natural female voice available ---------------- */
 const FEMALE_PREFS = [
@@ -83,7 +83,7 @@ function chosenVoice() {
 function fillVoicePicker() {
   if (!els.voicePicker) return;
   const list = englishVoices();
-  if (!list.length) { els.voicePicker.innerHTML = "<option>No speech voices in this browser</option>"; return; }
+  if (!list.length) { els.voicePicker.innerHTML = "<option value=\"\">Default female voice (browser)</option>"; els.voicePicker.value = ""; return; }
   const saved = localStorage.getItem("ringready-voice");
   els.voicePicker.innerHTML = "";
   list.slice(0, 14).forEach((v, i) => {
@@ -94,10 +94,8 @@ function fillVoicePicker() {
   });
   els.voicePicker.value = list.some((v) => v.name === saved) ? saved : list[0].name;
 }
-if ("speechSynthesis" in window) {
-  fillVoicePicker();
-  speechSynthesis.onvoiceschanged = fillVoicePicker;
-}
+fillVoicePicker();
+if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = fillVoicePicker;
 if (els.voicePicker) els.voicePicker.onchange = () => {
   localStorage.setItem("ringready-voice", els.voicePicker.value);
   if (step === "idle" || step === "done") speak("Hi! I'm Mia. Haha, how do I sound now? Pick the voice you like best.", "cheerful");
@@ -237,29 +235,41 @@ function extractEmail(text) {
   const m = spoken.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/);
   return m ? m[0] : null;
 }
+const NAME_STOP = /^(book|booking|here|calling|looking|after|fine|good|okay|ok|sorry|interested|wondering|trying|going|hoping|just|not|sure|happy|ready|available|free|busy|a|an|the|in|at|on|for|to|with|from)$/i;
+const WORD_HOURS = { one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10, eleven:11, twelve:12 };
 function extractAll(text) {
   const sc = SCENARIOS[scenario];
-  const t = " " + text.toLowerCase() + " ";
+  const found = { name: null, service: null, time: null, email: null };
+  const t = " " + text.toLowerCase().replace(/[’]/g, "'") + " ";
   const email = extractEmail(text);
-  if (email) { state.email = email; setLead("email", email); }
-  const nameM = text.match(/(?:my name is|i am|i'm|this is|name's)\s+([A-Za-z][A-Za-z'-]+(?:\s[A-Z][A-Za-z'-]+)?)/i);
-  if (nameM && !/^(book|booking|here|calling|looking|after|fine|good|okay|sorry)$/i.test(nameM[1])) {
-    state.name = nameM[1].replace(/\s+(and|for|at|to|the|a|an|i|want|need|would|please)$/i, "").replace(/\b\w/g, (c) => c.toUpperCase());
-    setLead("name", state.name);
+  if (email) { found.email = email; state.email = email; setLead("email", email); }
+  // Name: "my name is Ahmed", "name's Ahmed", "I'm Ahmed", "I am Ahmed", "this is Ahmed", "call me Ahmed"
+  const nameM = text.match(/(?:my name(?:\s+is|'s|s)?|name(?:\s+is|'s)|i\s*am|i'm|this is|call me)\s+([A-Za-z][A-Za-z'-]*)(?:\s+([A-Z][A-Za-z'-]*))?/i);
+  if (nameM && !NAME_STOP.test(nameM[1])) {
+    let nm = nameM[1];
+    if (nameM[2] && !NAME_STOP.test(nameM[2]) && !/^(and|for|at|to|the|a|an|today|tomorrow)$/i.test(nameM[2])) nm += " " + nameM[2];
+    found.name = nm.replace(/\b\w/g, (c) => c.toUpperCase());
+    state.name = found.name; setLead("name", state.name);
   }
   for (const [key, label] of sc.serviceKeys) {
-    if (t.includes(key)) { state.service = label; setLead("service", label); break; }
+    if (t.includes(key)) { found.service = label; state.service = label; setLead("service", label); break; }
   }
-  const timeM = text.match(/\b(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)?\s*(?:at\s*)?(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)\b/i)
-    || text.match(/\b(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+(morning|afternoon|evening)\b/i);
-  if (timeM) {
-    const day = timeM[1] ? timeM[1][0].toUpperCase() + timeM[1].slice(1).toLowerCase() + " " : "";
-    state.time = timeM[3] && /morning|afternoon|evening/i.test(timeM[2] || "")
-      ? day + timeM[2].toLowerCase()
-      : (day + timeM[2] + ":" + (timeM[3] && /^\d+$/.test(timeM[3]) ? timeM[3] : "00") + " " + (timeM[4] || "").toUpperCase().replace(/\./g, "")).trim();
-    if (/morning|afternoon|evening/i.test(timeM[2] || "")) state.time = (day + timeM[2].toLowerCase()).trim();
-    setLead("time", state.time);
+  // Time: "today at 7pm", "today 7:00 PM", "tomorrow 10am", "Saturday 5pm", "at seven pm", "tomorrow morning"
+  const dayRe = "(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)";
+  let m = text.match(new RegExp("\\b" + dayRe + "?\\s*(?:at\\s*)?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm|a\\.m\\.|p\\.m\\.)\\b", "i"));
+  if (!m) {
+    const wm = text.match(new RegExp("\\b" + dayRe + "?\\s*(?:at\\s*)?(" + Object.keys(WORD_HOURS).join("|") + ")\\s*(am|pm)\\b", "i"));
+    if (wm) m = [wm[0], wm[1], String(WORD_HOURS[wm[2].toLowerCase()]), null, wm[3]];
   }
+  if (m) {
+    const day = m[1] ? m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() + " " : "";
+    found.time = (day + m[2] + ":" + (m[3] || "00") + " " + m[4].toUpperCase().replace(/\./g, "")).trim();
+  } else {
+    const dm = text.match(new RegExp("\\b" + dayRe + "\\s+(morning|afternoon|evening)\\b", "i"));
+    if (dm) found.time = dm[1][0].toUpperCase() + dm[1].slice(1).toLowerCase() + " " + dm[2].toLowerCase();
+  }
+  if (found.time) { state.time = found.time; setLead("time", state.time); }
+  return found;
 }
 function askNext() {
   const sc = SCENARIOS[scenario];
@@ -271,7 +281,7 @@ function askNext() {
 function confirmBooking() {
   const sc = SCENARIOS[scenario];
   setLead("status", "Booked ✓");
-  if (!emailAsked) {
+  if (!emailDone) {
     emailAsked = true; step = "email";
     speak(sc.confirm(state) + " Now, want me to email you the booking details? Just say your email address — or say skip, no pressure at all.", "excited");
     chips(["Skip email"]);
@@ -336,10 +346,11 @@ function handleUser(raw) {
   const intent = detectIntent(text);
   state.intent = intent; setLead("intent", intent);
   const before = { ...state };
-  extractAll(text);
+  const found = extractAll(text);
 
   if (step === "email") {
     if (/skip|no thanks|no email|don't|do not/i.test(text) && !state.email) {
+      emailDone = true;
       emailResult = "Caller skipped email.";
       els.emailStatus.textContent = "📧 " + emailResult;
       step = "closing";
@@ -348,6 +359,7 @@ function handleUser(raw) {
       return;
     }
     if (state.email) {
+      emailDone = true;
       step = "closing";
       els.emailStatus.textContent = "📧 Sending booking email…";
       speak(`Perfect, I've got ${state.email}. One sec, sending your booking details now.`, "warm");
@@ -370,6 +382,7 @@ function handleUser(raw) {
   }
 
   if (step === "closing") {
+    if (!emailDone && !/change|different|reschedule|price|cost|how much/i.test(text)) { confirmBooking(); return; }
     if (/change|different|reschedule/i.test(text)) {
       state.time = ""; setLead("time", "—");
       step = "time";
@@ -401,14 +414,15 @@ function handleUser(raw) {
       setLead("name", state.name);
     }
   }
-  if (step === "service" && !state.service) { state.service = text; setLead("service", text); }
-  if (step === "time" && !state.time) { state.time = text; setLead("time", text); }
+  // A time given in the service step ("today at 7pm") is a time, not a service — ask service next.
+  if (step === "service" && !state.service && !found.time) { state.service = text; setLead("service", text); }
+  if (step === "time" && !state.time && !found.service) { state.time = text; setLead("time", text); }
   if (before.name !== state.name && state.name && step === "greet") { /* name came free-form */ }
   askNext();
 }
 
 function startCall() {
-  state = {}; seconds = 0; step = "greet"; emailAsked = false; emailResult = ""; micDenied = false;
+  state = {}; seconds = 0; step = "greet"; emailAsked = false; emailDone = false; emailResult = ""; micDenied = false;
   els.transcript.innerHTML = "";
   ["name", "service", "time", "intent", "email"].forEach((k) => setLead(k, "—"));
   setLead("status", "On call…");
@@ -447,7 +461,15 @@ function finishCall() {
   return wasStep;
 }
 els.start.onclick = startCall;
-els.end.onclick = () => { bargeIn(); finishCall(); };
+els.end.onclick = () => {
+  bargeIn();
+  const booked = state.name && state.service && state.time;
+  if (booked && !emailDone && step !== "idle" && step !== "done") {
+    if (step === "email") { emailDone = true; emailResult = emailResult || "Caller ended call at email step."; finishCall(); return; }
+    confirmBooking(); return;  // ask email before summary, never skip it
+  }
+  finishCall();
+};
 els.form.onsubmit = (e) => { e.preventDefault(); handleUser(els.input.value); };
 document.querySelectorAll(".tab").forEach((tab) => {
   tab.onclick = () => {
